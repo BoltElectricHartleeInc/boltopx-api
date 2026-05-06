@@ -80,7 +80,7 @@ app.use((err: Error, _req: express.Request, res: express.Response, _next: expres
 // Only start the server when not running in serverless (Vercel)
 if (!process.env.VERCEL) {
   app.listen(PORT, "0.0.0.0", () => {
-    console.log(`[boltopx-api] Running on 0.0.0.0:${PORT}`);
+    console.info(`[boltopx-api] Running on 0.0.0.0:${PORT}`);
   });
 }
 
