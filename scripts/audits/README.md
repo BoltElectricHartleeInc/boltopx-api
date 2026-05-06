@@ -1,0 +1,42 @@
+# Audit suite (Phase 1 + Phase 2)
+
+Shell audits for this repo. Each check exits `0` on pass and non-zero on failure (except **13**, which always exits `0` and only prints warnings).
+
+## Phase 1 — static + repo health (`01`–`08`)
+
+| ID | Name |
+|----|------|
+| 01 | Asset reachability |
+| 02 | Fake / stub API field heuristics |
+| 03 | Machine-specific paths (allowlist in `allowlists/03-hardcoded-paths.txt`) |
+| 04 | Build / tsconfig path inclusion |
+| 05 | Generated artifacts (xcodegen, manifests, `dist/`) |
+| 06 | Git upstream / optional clean worktree (`AUDIT_REQUIRE_CLEAN_WORKTREE=1`) |
+| 07 | Duplicate `FEATURE_MANIFEST` routes |
+| 08 | Stale `node_modules` vs lockfile |
+
+## Phase 2 — code quality (`09`–`16`)
+
+| ID | Name | Notes |
+|----|------|--------|
+| 09 | SwiftLint `--strict` | Requires `.swiftlint.yml`; `brew install swiftlint` on macOS |
+| 10 | ESLint + TS strict | `tsconfig` must have `strict: true`; ESLint `max-warnings 0` |
+| 11 | Force-unwrap scan | Python heuristic; allow `// audit:allow-force-unwrap reason: …` |
+| 12 | TODO/FIXME/HACK age | Undated & stale (`git blame`); dated &gt;60d → stderr warning |
+| 13 | Dead code | **Warn only.** Periphery (macOS + Xcode project); `ts-prune` for TS. In CI set `AUDIT_SKIP_PERIPHERY=1` — Periphery needs a local build; not available on Linux runners. |
+| 14 | Cyclomatic complexity | SwiftLint `cyclomatic_complexity` only-run; ESLint **core** `complexity` rule verified in config |
+| 15 | gitleaks | Working tree + git history; configure `.gitleaksignore` |
+| 16 | `print` / `console.log` | Allow `// audit:allow-print reason: …` on the line |
+
+## Running
+
+```bash
+./scripts/audits/run-all.sh
+```
+
+Lux monorepo with sibling checkouts: `scripts/audits/run-stack.sh` (runs this repo then BoltOPX / boltopx-* trees).
+
+## Tools (install as needed)
+
+- **macOS:** `brew install xcodegen jq swiftlint` (and optional `brew install gitleaks`, `brew install peripheryapp/periphery/periphery`)
+- **Ubuntu CI:** `apt-get install -y jq`; gitleaks is auto-downloaded by `15-gitleaks.sh` if missing

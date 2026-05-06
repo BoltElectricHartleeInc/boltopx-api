@@ -1,0 +1,6 @@
+# One path per line, repo-relative. Audit 03 skips these files until remediated.
+Shared/Core/Memory/MemoryStore.swift
+Shared/Core/Security/AutonomyGuardrails.swift
+Shared/Core/Bridge/MacBridgePathNormalizer.swift
+Shared/Core/Marketing/CommercialCorpus.swift
+Shared/Store/AppStore.swift
