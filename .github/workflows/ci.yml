@@ -9,6 +9,7 @@ on:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
         with:
@@ -37,7 +38,7 @@ jobs:
           BIN="$(find "$TMP" -name gitleaks -type f | head -1)"
           sudo install -m755 "$BIN" /usr/local/bin/gitleaks
 
-      - name: Phase 1 + Phase 2 audits
+      - name: Phase 1 + Phase 2 + Phase 3 audits
         env:
           AUDIT_SKIP_PERIPHERY: "1"
         run: ./scripts/audits/run-all.sh

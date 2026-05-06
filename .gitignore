@@ -3,3 +3,6 @@ dist
 .env
 !.env.example
 .vercel
+
+# Vitest / audit 18
+coverage/

@@ -1,6 +1,6 @@
-# Audit suite (Phase 1 + Phase 2)
+# Audit suite (Phase 1 + Phase 2 + Phase 3)
 
-Shell audits for this repo. Each check exits `0` on pass and non-zero on failure (except **13**, which always exits `0` and only prints warnings).
+Shell audits for this repo. Each check exits `0` on pass and non-zero on failure, except **warn-only** scripts (**13**, **19**, **21**), which always exit `0` and print backlog lines to stderr where noted.
 
 ## Phase 1 — static + repo health (`01`–`08`)
 
@@ -27,6 +27,16 @@ Shell audits for this repo. Each check exits `0` on pass and non-zero on failure
 | 14 | Cyclomatic complexity | SwiftLint `cyclomatic_complexity` only-run; ESLint **core** `complexity` rule verified in config |
 | 15 | gitleaks | Working tree + git history; configure `.gitleaksignore` |
 | 16 | `print` / `console.log` | Allow `// audit:allow-print reason: …` on the line |
+
+## Phase 3 — tests + coverage (`17`–`21`)
+
+| ID | Name | Notes |
+|----|------|--------|
+| 17 | Test run clean | Lux: `xcodebuild test -scheme LuxMac` (macOS); TS: `pnpm`/`npm test` |
+| 18 | Coverage floors | Overall line cov **≥ 50%**; critical paths per repo (see `lib/parse_*thresholds.py`). Lux uses `xccov` JSON. |
+| 19 | `fix:` vs tests | **Warn only** — heuristic + special cases (`b0cd676`, `771f6e0f`) |
+| 20 | Flaky tracker | **3 sequential runs**; fails if exit codes differ. Lists `// audit:flaky` quarantines. |
+| 21 | Mock-heavy tests | **Warn only** — `vi.mock` / `jest.mock` density in `*.test.*` |
 
 ## Running
 
