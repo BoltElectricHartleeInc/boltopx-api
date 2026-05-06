@@ -185,7 +185,7 @@ router.post("/voip/webhook/recording", async (req: Request, res: Response) => {
       where: { twilioSid: CallSid },
       data: { recordingUrl: `${RecordingUrl}.mp3` },
     });
-    console.log(`[VoIP] Recording saved for ${CallSid}: ${RecordingUrl} (${RecordingDuration}s)`);
+    console.info(`[VoIP] Recording saved for ${CallSid}: ${RecordingUrl} (${RecordingDuration}s)`);
   }
   res.sendStatus(200);
 });
