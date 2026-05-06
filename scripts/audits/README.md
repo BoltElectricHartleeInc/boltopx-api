@@ -36,7 +36,14 @@ Shell audits for this repo. Each check exits `0` on pass and non-zero on failure
 
 Lux monorepo with sibling checkouts: `scripts/audits/run-stack.sh` (runs this repo then BoltOPX / boltopx-* trees).
 
+## CI / env skips (documented — not silent)
+
+| Variable | Effect |
+|----------|--------|
+| `AUDIT_SKIP_PERIPHERY=1` | Skip **13** Periphery scan (Linux CI has no Xcode; Periphery needs a built `.xcodeproj`). Still runs `ts-prune` on TS repos. |
+| `AUDIT_REQUIRE_CLEAN_WORKTREE=1` | **06** fails if `git status` is dirty. |
+
 ## Tools (install as needed)
 
-- **macOS:** `brew install xcodegen jq swiftlint` (and optional `brew install gitleaks`, `brew install peripheryapp/periphery/periphery`)
-- **Ubuntu CI:** `apt-get install -y jq`; gitleaks is auto-downloaded by `15-gitleaks.sh` if missing
+- **macOS:** `brew install xcodegen jq swiftlint gitleaks` (optional: `brew install peripheryapp/periphery/periphery` for **13** locally)
+- **Ubuntu CI:** `apt-get install -y jq`; **15** downloads `gitleaks` via `curl` if the binary is not on `PATH` (BoltOPX workflow also pre-installs it)

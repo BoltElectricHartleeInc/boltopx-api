@@ -1,0 +1,2 @@
+# High-entropy placeholders in the API env template are documentation only.
+.env.example
