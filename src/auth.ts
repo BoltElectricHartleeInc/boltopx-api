@@ -93,6 +93,32 @@ export async function getCurrentUser(req: Request) {
 
 export type AuthUser = NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>;
 
+function userIsBoltOwner(user: AuthUser): boolean {
+  if (user.position === "OWNER") return true;
+  return (user.role || "").toLowerCase() === "owner";
+}
+
+/**
+ * Owner-only gate (dashboard `User.role === "owner"` or unlinked owner session with TeamPosition OWNER).
+ */
+export async function requireOwner(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const user = await getCurrentUser(req);
+    if (!user) {
+      res.status(401).json({ error: "Authentication required" });
+      return;
+    }
+    if (!userIsBoltOwner(user)) {
+      res.status(403).json({ error: "Owner role required" });
+      return;
+    }
+    (req as Request & { ownerUser: AuthUser }).ownerUser = user;
+    next();
+  } catch (err) {
+    next(err as Error);
+  }
+}
+
 /** Express middleware: attaches req.user or returns 401 */
 export async function requireAuth(req: Request, res: Response, next: NextFunction) {
   const user = await getCurrentUser(req);

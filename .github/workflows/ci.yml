@@ -48,3 +48,20 @@ jobs:
 
       - name: Compile (Prisma client + tsc → dist/)
         run: npm run compile
+
+      # Optional: SENTRY_AUTH_TOKEN + vars SENTRY_ORG + SENTRY_PROJECT (boltopx-api). Release = deploy SHA.
+      - name: Sentry source maps (main only, optional)
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT }}
+          SENTRY_RELEASE: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SENTRY_AUTH_TOKEN:-}" ] || [ -z "${SENTRY_ORG:-}" ] || [ -z "${SENTRY_PROJECT:-}" ]; then
+            echo "Skipping Sentry source map upload (configure SENTRY_AUTH_TOKEN + vars SENTRY_ORG + SENTRY_PROJECT)."
+            exit 0
+          fi
+          npx --yes @sentry/cli@2 releases new "$SENTRY_RELEASE" --org "$SENTRY_ORG" --project "$SENTRY_PROJECT" 2>/dev/null || true
+          npx --yes @sentry/cli@2 sourcemaps upload --org "$SENTRY_ORG" --project "$SENTRY_PROJECT" --release "$SENTRY_RELEASE" ./dist

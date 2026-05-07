@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { prisma } from "../db";
 import { getCache } from "../cache";
+import { requireOwner } from "../auth";
 
 const router = Router();
 
@@ -27,6 +28,11 @@ router.get("/health", async (_req, res) => {
     cache: cacheConnected ? "connected" : "disconnected",
     timestamp: new Date().toISOString(),
   });
+});
+
+/** Intentional error for Sentry verification — owner session only (remove from Sentry alert rules once verified). */
+router.get("/health/sentry-test", requireOwner, (_req, _res, next) => {
+  next(new Error("Sentry verification: boltopx-api /api/health/sentry-test (intentional)"));
 });
 
 export default router;

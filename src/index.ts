@@ -1,3 +1,5 @@
+import "./instrument";
+import * as Sentry from "@sentry/node";
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
@@ -70,6 +72,8 @@ app.use("/api", leadsRoutes);
 app.use("/api", templatesRoutes);
 app.use("/api", paymentsRoutes);
 app.use("/api", recurringRoutes);
+
+Sentry.setupExpressErrorHandler(app);
 
 // Global error handler
 app.use((err: Error, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
