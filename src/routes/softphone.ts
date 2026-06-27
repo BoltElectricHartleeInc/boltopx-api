@@ -1,5 +1,6 @@
 import { Router, Request, Response } from "express";
 import { requireAuth } from "../auth";
+import { sanitizePhone, sanitizeIdentity, escapeXml } from "../twilio";
 import twilio from "twilio";
 
 const router = Router();
@@ -42,15 +43,15 @@ router.post("/softphone/token", requireAuth, async (req: Request, res: Response)
 
 // ── TwiML for outbound calls from browser ────────────────────
 router.post("/softphone/twiml-outbound", (req: Request, res: Response) => {
-  const { To } = req.body;
-  const callerId = process.env.TWILIO_PHONE_NUMBER;
+  const to = sanitizePhone(req.body.To);
+  const callerId = sanitizePhone(process.env.TWILIO_PHONE_NUMBER);
 
   const twiml = `<?xml version="1.0" encoding="UTF-8"?>
 <Response>
-  <Dial callerId="${callerId}" record="record-from-answer-dual"
+  <Dial callerId="${escapeXml(callerId)}" record="record-from-answer-dual"
         recordingStatusCallback="/api/voip/webhook/recording"
         recordingStatusCallbackEvent="completed">
-    <Number>${To}</Number>
+    <Number>${escapeXml(to)}</Number>
   </Dial>
 </Response>`;
 
@@ -59,14 +60,14 @@ router.post("/softphone/twiml-outbound", (req: Request, res: Response) => {
 
 // ── TwiML for incoming calls to browser client ───────────────
 router.post("/softphone/twiml-incoming", (req: Request, res: Response) => {
-  const { identity } = req.body;
+  const identity = sanitizeIdentity(req.body.identity);
 
   const twiml = `<?xml version="1.0" encoding="UTF-8"?>
 <Response>
   <Dial record="record-from-answer-dual"
         recordingStatusCallback="/api/voip/webhook/recording"
         recordingStatusCallbackEvent="completed">
-    <Client>${identity}</Client>
+    <Client>${escapeXml(identity)}</Client>
   </Dial>
 </Response>`;
 

@@ -2,6 +2,7 @@ import { Router, Request, Response } from "express";
 import { prisma } from "../db";
 import { requireAuth } from "../auth";
 import { routeParam } from "../routeParam";
+import { sanitizePhone, escapeXml, verifyTwilioWebhook } from "../twilio";
 
 const router = Router();
 
@@ -87,7 +88,7 @@ router.get("/voip/metrics", requireAuth, async (req: Request, res: Response) => 
 });
 
 // ── Log inbound call (Twilio webhook) ────────────────────────
-router.post("/voip/webhook/inbound", async (req: Request, res: Response) => {
+router.post("/voip/webhook/inbound", verifyTwilioWebhook, async (req: Request, res: Response) => {
   const { CallSid, From, To, CallStatus, Direction } = req.body;
 
   // Auto-match caller to customer
@@ -117,8 +118,8 @@ router.post("/voip/webhook/inbound", async (req: Request, res: Response) => {
 
   res.type("text/xml").send(`<?xml version="1.0" encoding="UTF-8"?>
 <Response>
-  <Dial timeout="25" callerId="${To}" action="/api/voip/webhook/dial-fallback" ${recordAttrs}>
-    <Number>${forwardTo}</Number>
+  <Dial timeout="25" callerId="${escapeXml(sanitizePhone(To))}" action="/api/voip/webhook/dial-fallback" ${recordAttrs}>
+    <Number>${escapeXml(sanitizePhone(forwardTo))}</Number>
   </Dial>
 </Response>`);
 });
@@ -162,7 +163,7 @@ async function smartRoute(customerId: string | null): Promise<{ type: string; ph
 }
 
 // ── Dial fallback (if no answer, go to voicemail) ────────────
-router.post("/voip/webhook/dial-fallback", async (req: Request, res: Response) => {
+router.post("/voip/webhook/dial-fallback", verifyTwilioWebhook, async (req: Request, res: Response) => {
   const { DialCallStatus } = req.body;
   if (DialCallStatus === "completed" || DialCallStatus === "answered") {
     res.type("text/xml").send("<Response/>");
@@ -178,7 +179,7 @@ router.post("/voip/webhook/dial-fallback", async (req: Request, res: Response) =
 });
 
 // ── Recording webhook ────────────────────────────────────────
-router.post("/voip/webhook/recording", async (req: Request, res: Response) => {
+router.post("/voip/webhook/recording", verifyTwilioWebhook, async (req: Request, res: Response) => {
   const { CallSid, RecordingUrl, RecordingSid, RecordingDuration } = req.body;
   if (CallSid && RecordingUrl) {
     await prisma.phoneCall.updateMany({
@@ -198,7 +199,7 @@ router.get("/voip/calls/:id/recording", requireAuth, async (req: Request, res: R
 });
 
 // ── Call status update webhook ───────────────────────────────
-router.post("/voip/webhook/status", async (req: Request, res: Response) => {
+router.post("/voip/webhook/status", verifyTwilioWebhook, async (req: Request, res: Response) => {
   const { CallSid, CallStatus, CallDuration, RecordingUrl } = req.body;
   if (CallSid) {
     await prisma.phoneCall.updateMany({
@@ -214,7 +215,7 @@ router.post("/voip/webhook/status", async (req: Request, res: Response) => {
 });
 
 // ── Transcription webhook ────────────────────────────────────
-router.post("/voip/webhook/transcription", async (req: Request, res: Response) => {
+router.post("/voip/webhook/transcription", verifyTwilioWebhook, async (req: Request, res: Response) => {
   const { CallSid, TranscriptionText } = req.body;
   if (CallSid && TranscriptionText) {
     await prisma.phoneCall.updateMany({
@@ -273,11 +274,11 @@ router.post("/voip/call", requireAuth, async (req: Request, res: Response) => {
 });
 
 // ── Outbound connect TwiML ───────────────────────────────────
-router.post("/voip/webhook/outbound-connect", (_req: Request, res: Response) => {
+router.post("/voip/webhook/outbound-connect", verifyTwilioWebhook, (req: Request, res: Response) => {
   res.type("text/xml").send(`<?xml version="1.0" encoding="UTF-8"?>
 <Response>
-  <Dial callerId="${process.env.TWILIO_PHONE_NUMBER}">
-    <Number>${_req.body.To}</Number>
+  <Dial callerId="${escapeXml(sanitizePhone(process.env.TWILIO_PHONE_NUMBER))}">
+    <Number>${escapeXml(sanitizePhone(req.body.To))}</Number>
   </Dial>
 </Response>`);
 });
