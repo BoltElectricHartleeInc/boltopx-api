@@ -1,10 +1,20 @@
 import { Router, Request, Response } from "express";
 import { getCurrentUser } from "../auth";
 import { prisma } from "../db";
+import { rateLimit } from "../rateLimit";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
 
 const router = Router();
+
+// Brute-force speed-bump on login: keyed by client IP + email so one attacker
+// can't lock out everyone, generous enough never to hit a legitimate user.
+const loginLimiter = rateLimit({
+  windowMs: 5 * 60 * 1000,
+  max: 10,
+  key: (req) => `login:${req.ip || "?"}:${String(req.body?.email || "").toLowerCase()}`,
+  message: "Too many login attempts — please wait a few minutes and try again.",
+});
 
 const SESSION_HASH_ENABLED = process.env.SESSION_HASH_ENABLED !== "false";
 
@@ -18,7 +28,7 @@ router.get("/auth/me", async (req: Request, res: Response) => {
   res.json(user);
 });
 
-router.post("/auth/login", async (req: Request, res: Response) => {
+router.post("/auth/login", loginLimiter, async (req: Request, res: Response) => {
   const { email, password } = req.body;
   if (!email || !password) { res.status(400).json({ error: "Email and password required" }); return; }
 

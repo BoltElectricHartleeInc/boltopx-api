@@ -8,4 +8,7 @@ export const prisma =
     log: process.env.NODE_ENV === "development" ? ["warn", "error"] : ["error"],
   });
 
-if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = prisma;
+// Cache on the global in every environment. In serverless this keeps a single
+// client (and connection pool) per warm instance across module re-evaluations,
+// preventing connection exhaustion.
+globalForPrisma.prisma = prisma;

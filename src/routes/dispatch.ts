@@ -80,22 +80,24 @@ router.post("/dispatch/job/:id/status", requireAuth, async (req: Request, res: R
   if (status === "completed") updateData.completedDate = new Date();
   if (status === "en-route") updateData.enRouteAt = new Date();
 
-  const updated = await prisma.job.update({
-    where: { id: routeParam(req, "id") },
-    data: updateData,
-    include: { customer: true, technician: true },
-  });
-
-  // Log activity
-  await prisma.jobActivity.create({
-    data: {
-      jobId: routeParam(req, "id"),
-      type: "status_change",
-      description: `Status changed: ${previousStatus} → ${status}`,
-      userName: user.name || user.email,
-      userId: user.id,
-      metadata: { previousStatus, newStatus: status, notes },
-    },
+  // Update + activity log atomically so we never persist one without the other.
+  const updated = await prisma.$transaction(async (tx) => {
+    const u = await tx.job.update({
+      where: { id: routeParam(req, "id") },
+      data: updateData,
+      include: { customer: true, technician: true },
+    });
+    await tx.jobActivity.create({
+      data: {
+        jobId: routeParam(req, "id"),
+        type: "status_change",
+        description: `Status changed: ${previousStatus} → ${status}`,
+        userName: user.name || user.email,
+        userId: user.id,
+        metadata: { previousStatus, newStatus: status, notes },
+      },
+    });
+    return u;
   });
 
   res.json({ job: updated, previousStatus, newStatus: status });
@@ -111,25 +113,27 @@ router.post("/dispatch/job/:id/assign", requireAuth, async (req: Request, res: R
   const tech = await prisma.technician.findUnique({ where: { id: technicianId }, select: { id: true, firstName: true, lastName: true } });
   if (!tech) { res.status(404).json({ error: "Technician not found" }); return; }
 
-  const job = await prisma.job.update({
-    where: { id: routeParam(req, "id") },
-    data: {
-      technicianId,
-      status: "assigned",
-      scheduledDate: scheduledDate ? new Date(scheduledDate) : undefined,
-    },
-    include: { customer: true, technician: true },
-  });
-
-  await prisma.jobActivity.create({
-    data: {
-      jobId: routeParam(req, "id"),
-      type: "assignment",
-      description: `Assigned to ${tech.firstName} ${tech.lastName}`,
-      userName: user.name || user.email,
-      userId: user.id,
-      metadata: { technicianId, assignedBy: user.id },
-    },
+  const job = await prisma.$transaction(async (tx) => {
+    const j = await tx.job.update({
+      where: { id: routeParam(req, "id") },
+      data: {
+        technicianId,
+        status: "assigned",
+        scheduledDate: scheduledDate ? new Date(scheduledDate) : undefined,
+      },
+      include: { customer: true, technician: true },
+    });
+    await tx.jobActivity.create({
+      data: {
+        jobId: routeParam(req, "id"),
+        type: "assignment",
+        description: `Assigned to ${tech.firstName} ${tech.lastName}`,
+        userName: user.name || user.email,
+        userId: user.id,
+        metadata: { technicianId, assignedBy: user.id },
+      },
+    });
+    return j;
   });
 
   res.json(job);

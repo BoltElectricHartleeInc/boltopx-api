@@ -19,8 +19,7 @@ function formatBucket(d: Date, g: Granularity): string {
   return format(d, "yyyy");
 }
 
-// TODO: re-enable requireAuth once login flow is wired up
-router.get("/analytics", async (req: Request, res: Response) => {
+router.get("/analytics", requireAuth, async (req: Request, res: Response) => {
   const t0 = Date.now();
   const fromStr = String(req.query.from || "");
   const toStr = String(req.query.to || "");

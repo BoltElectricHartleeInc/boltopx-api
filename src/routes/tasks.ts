@@ -1,30 +1,35 @@
 import { Router, Request, Response } from "express";
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "../db";
 import { requireAuth } from "../auth";
 import { routeParam } from "../routeParam";
+import { serverError, pagination } from "../http";
 
 const router = Router();
-const prisma = new PrismaClient();
 
 router.get("/tasks", requireAuth as any, async (req: Request, res: Response) => {
   try {
     const { status, technicianId } = req.query;
+    const { take, skip } = pagination(req);
     const where: any = {};
     if (status && typeof status === "string") where.status = status;
     if (technicianId && typeof technicianId === "string") where.technicianId = technicianId;
 
-    const tasks = await prisma.task.findMany({
-      where,
-      include: {
-        technician: { select: { id: true, firstName: true, lastName: true, color: true } },
-        job: { select: { id: true, jobNumber: true, title: true } },
-      },
-      orderBy: [{ dueDate: "asc" }, { createdAt: "desc" }],
-      take: 100,
-    });
-    res.json({ data: tasks });
-  } catch (e: any) {
-    res.status(500).json({ error: e.message });
+    const [data, total] = await Promise.all([
+      prisma.task.findMany({
+        where,
+        include: {
+          technician: { select: { id: true, firstName: true, lastName: true, color: true } },
+          job: { select: { id: true, jobNumber: true, title: true } },
+        },
+        orderBy: [{ dueDate: "asc" }, { createdAt: "desc" }],
+        take,
+        skip,
+      }),
+      prisma.task.count({ where }),
+    ]);
+    res.json({ data, total });
+  } catch (e) {
+    serverError(res, e, "tasks.list");
   }
 });
 
@@ -35,8 +40,8 @@ router.post("/tasks", requireAuth as any, async (req: Request, res: Response) =>
       data: { title, description, priority: priority || "medium", status: "pending", dueDate: dueDate ? new Date(dueDate) : null, technicianId, jobId, createdById: (req as any).user.id },
     });
     res.status(201).json(task);
-  } catch (e: any) {
-    res.status(500).json({ error: e.message });
+  } catch (e) {
+    serverError(res, e, "tasks.create");
   }
 });
 
@@ -54,8 +59,8 @@ router.put("/tasks/:id", requireAuth as any, async (req: Request, res: Response)
 
     const task = await prisma.task.update({ where: { id: routeParam(req, "id") }, data });
     res.json(task);
-  } catch (e: any) {
-    res.status(500).json({ error: e.message });
+  } catch (e) {
+    serverError(res, e, "tasks.update");
   }
 });
 

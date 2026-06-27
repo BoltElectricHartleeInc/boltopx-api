@@ -30,21 +30,35 @@ import recurringRoutes from "./routes/recurring";
 const app = express();
 const PORT = parseInt(process.env.PORT || "4000", 10);
 
+// Behind Vercel/any proxy, trust X-Forwarded-* so req.ip and req.protocol are
+// the real client values (needed for rate limiting and webhook verification).
+app.set("trust proxy", true);
+
+// Allowed origins: prefer the CORS_ORIGINS env list. Fall back to production
+// origins only when running in production so local/LAN origins can't reach prod.
+const PROD_ORIGINS = [
+  "https://boltelectricnfl.com",
+  "https://bolt-opx.vercel.app",
+  "https://boltopx-web.vercel.app",
+];
+const DEV_ORIGINS = [
+  "http://localhost:3000",
+  "http://localhost:3001",
+  "http://192.168.5.227:3001",
+];
+const corsOrigins = process.env.CORS_ORIGINS?.split(",").map((o) => o.trim()).filter(Boolean)
+  || (process.env.NODE_ENV === "production" ? PROD_ORIGINS : [...PROD_ORIGINS, ...DEV_ORIGINS]);
+
 // Middleware
 app.use(helmet());
 app.use(cors({
-  origin: process.env.CORS_ORIGINS?.split(",") || [
-    "http://localhost:3000",
-    "http://localhost:3001",
-    "https://boltelectricnfl.com",
-    "https://bolt-opx.vercel.app",
-    "https://boltopx-web.vercel.app",
-    "http://192.168.5.227:3001",
-  ],
+  origin: corsOrigins,
   credentials: true,
 }));
 app.use(compression());
 app.use(express.json({ limit: "10mb" }));
+// Twilio webhooks post application/x-www-form-urlencoded bodies.
+app.use(express.urlencoded({ extended: false, limit: "1mb" }));
 app.use(morgan("short"));
 
 // Routes
